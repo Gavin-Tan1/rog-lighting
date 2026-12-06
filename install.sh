@@ -70,7 +70,7 @@ in_group || NEEDS_RELOGIN=1
 
 for node in /sys/class/hidraw/hidraw*; do
   if grep -qiE 'HID_ID=0003:00000B05:0000(19B6|193B)' "$node/device/uevent" &&
-     udevadm info -q property "/dev/$(basename "$node")" | grep -E '^TAGS=.*:uaccess:' >/dev/null; then
+     [ "$(ls -l "/dev/$(basename "$node")" | cut -c11)" = "+" ]; then
     NEEDS_REBOOT=1
   fi
 done
