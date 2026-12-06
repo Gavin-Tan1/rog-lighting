@@ -45,16 +45,16 @@ class HidDevice:
 
     @property
     def accessible(self):
-        return self.present and os.access(self.path, os.R_OK | os.W_OK)
+        return self.present and os.access(self.path, os.W_OK)
 
     def _send(self, packets):
         if not self.present:
             raise DeviceError(f"{self.NAME} not found")
         try:
-            fd = os.open(self.path, os.O_RDWR)
+            fd = os.open(self.path, os.O_WRONLY)
         except PermissionError:
             raise DeviceError(
-                f"No permission to open {self.path}. Run install.sh to add the udev rule."
+                f"No permission to write to {self.path}. Run install.sh, then log out and back in."
             )
         except OSError as e:
             raise DeviceError(f"Could not open {self.path}: {e}")

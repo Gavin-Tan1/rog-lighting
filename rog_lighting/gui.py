@@ -49,7 +49,7 @@ class Window(Adw.ApplicationWindow):
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.banner = Adw.Banner(
-            title="Device access isn't set up yet. Run install.sh once (needs sudo), then reopen."
+            title="Device access isn't set up yet. Run install.sh once (needs sudo), then log out and back in."
         )
         box.append(self.banner)
         page = Adw.PreferencesPage()
@@ -140,14 +140,13 @@ class Window(Adw.ApplicationWindow):
 
     def build_background_group(self):
         g = Adw.PreferencesGroup(title="Background")
-        self.hotkeys = Adw.SwitchRow(
-            title="Fn+F2 / Fn+F3 hotkeys",
-            subtitle="Small helper that runs at login, handles the brightness keys, "
-                     "and restores these settings after boot and sleep",
+        self.restore = Adw.SwitchRow(
+            title="Restore lighting automatically",
+            subtitle="Small helper that runs at login and re-applies these settings after boot and sleep",
         )
-        self.hotkeys.set_active(os.path.exists(AUTOSTART_PATH))
-        self.hotkeys.connect("notify::active", self.on_hotkeys_toggled)
-        g.add(self.hotkeys)
+        self.restore.set_active(os.path.exists(AUTOSTART_PATH))
+        self.restore.connect("notify::active", self.on_restore_toggled)
+        g.add(self.restore)
 
         reapply = Adw.ActionRow(title="Re-apply saved settings")
         btn = Gtk.Button(label="Apply", valign=Gtk.Align.CENTER)
@@ -239,7 +238,7 @@ class Window(Adw.ApplicationWindow):
             self.report([str(e)])
         return False
 
-    def on_hotkeys_toggled(self, row, _pspec):
+    def on_restore_toggled(self, row, _pspec):
         if row.get_active():
             os.makedirs(os.path.dirname(AUTOSTART_PATH), exist_ok=True)
             with open(AUTOSTART_PATH, "w") as f:

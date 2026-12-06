@@ -95,5 +95,33 @@ class ConfigValidation(unittest.TestCase):
             self.assertEqual(config.load(), config.DEFAULTS)
 
 
+class WriteOnlyAccess(unittest.TestCase):
+    def setUp(self):
+        with mock.patch.object(devices, "find_hidraw", return_value="/dev/hidraw-test"):
+            self.kb = devices.Keyboard()
+
+    def test_device_is_opened_write_only(self):
+        with mock.patch.object(devices.os, "open", return_value=99) as opened, \
+                mock.patch.object(devices.fcntl, "ioctl"), \
+                mock.patch.object(devices.os, "close"):
+            self.kb.set_brightness(1)
+        flags = opened.call_args.args[1]
+        self.assertEqual(flags & os.O_ACCMODE, os.O_WRONLY)
+
+    def test_write_permission_is_enough(self):
+        with mock.patch.object(devices.os, "access", side_effect=lambda _p, mode: mode == os.W_OK):
+            self.assertTrue(self.kb.accessible)
+
+    def test_udev_rule_never_grants_read(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "70-rog-lighting.rules")) as f:
+            rules = [line for line in f.read().splitlines() if line.strip()]
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            self.assertNotIn("uaccess", rule)
+            self.assertIn('GROUP="rog-lighting"', rule)
+            self.assertIn('MODE="0620"', rule)
+
+
 if __name__ == "__main__":
     unittest.main()

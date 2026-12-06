@@ -1,0 +1,7 @@
+{
+  "uuid": "rog-lighting@gavin-tan1.github.io",
+  "name": "ROG Lighting",
+  "description": "Quick Settings controls for ROG Lighting: keyboard backlight, Slash lighting, and a fix for screen brightness controls.",
+  "shell-version": ["46"],
+  "url": "https://github.com/Gavin-Tan1/rog-lighting"
+}

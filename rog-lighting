@@ -14,7 +14,7 @@ Usage:
   rog-lighting kbd 0..3               set keyboard brightness
   rog-lighting slash on|off           turn the Slash bar on/off (uses saved mode/brightness)
   rog-lighting apply                  push saved settings to the hardware
-  rog-lighting daemon [--debug-keys]  background helper for Fn+F2/F3
+  rog-lighting daemon                 restore saved lighting at login and after sleep
 """
 
 
@@ -27,12 +27,12 @@ def main(argv):
 
     if cmd == "daemon":
         from rog_lighting.daemon import Daemon
-        return Daemon(debug_keys="--debug-keys" in argv).run()
+        return Daemon().run()
 
     if cmd == "status":
         for dev in (devices.Keyboard(), devices.Slash()):
             state = "not found" if not dev.present else (
-                "ok" if dev.accessible else "found, but no permission (run install.sh)")
+                "ok" if dev.accessible else "found, but no permission (run install.sh, then log out and back in)")
             print(f"{dev.NAME:15} {dev.path or '-':14} {state}")
         return 0
 

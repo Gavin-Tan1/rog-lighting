@@ -9,9 +9,7 @@ from gi.repository import Gio, GLib
 
 from . import config, devices
 
-KEY_BRIGHT_UP = 0xC4
-KEY_BRIGHT_DOWN = 0xC5
-RECONNECT_SECONDS = 3
+APPLY_DELAY_SECONDS = 2
 
 LOCK_PATH = os.path.join(
     os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"),
@@ -45,67 +43,8 @@ def running_pid():
 
 
 class Daemon:
-    def __init__(self, debug_keys=False):
-        self.debug_keys = debug_keys
-        self.fd = None
-        self.watch_id = None
+    def __init__(self):
         self.loop = GLib.MainLoop()
-
-    def connect(self):
-        path = devices.find_hidraw(devices.ASUS_VID, devices.KEYBOARD_PID)
-        if not path:
-            return True
-        try:
-            self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-        except OSError:
-            return True
-        self.watch_id = GLib.io_add_watch(
-            self.fd, GLib.PRIORITY_DEFAULT,
-            GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
-            self.on_readable,
-        )
-        self.apply_saved()
-        return False
-
-    def disconnect(self):
-        if self.watch_id:
-            GLib.source_remove(self.watch_id)
-            self.watch_id = None
-        if self.fd is not None:
-            os.close(self.fd)
-            self.fd = None
-        GLib.timeout_add_seconds(RECONNECT_SECONDS, self.connect)
-
-    def on_readable(self, fd, cond):
-        if cond & (GLib.IOCondition.HUP | GLib.IOCondition.ERR):
-            self.disconnect()
-            return False
-        try:
-            data = os.read(fd, 64)
-        except BlockingIOError:
-            return True
-        except OSError:
-            self.disconnect()
-            return False
-        if len(data) >= 2 and data[0] == 0x5A:
-            code = data[1]
-            if self.debug_keys:
-                print(f"hotkey 0x{code:02x}", flush=True)
-            if code == KEY_BRIGHT_UP:
-                self.step_brightness(+1)
-            elif code == KEY_BRIGHT_DOWN:
-                self.step_brightness(-1)
-        return True
-
-    def step_brightness(self, delta):
-        cfg = config.load()
-        level = max(0, min(3, cfg["keyboard"]["brightness"] + delta))
-        cfg["keyboard"]["brightness"] = level
-        try:
-            devices.Keyboard().set_brightness(level)
-        except devices.DeviceError:
-            return
-        config.save(cfg)
 
     def apply_saved(self):
         devices.apply_settings(config.load())
@@ -114,7 +53,7 @@ class Daemon:
     def on_sleep_signal(self, _conn, _sender, _path, _iface, _signal, params):
         (going_to_sleep,) = params.unpack()
         if not going_to_sleep:
-            GLib.timeout_add_seconds(2, self.apply_saved)
+            GLib.timeout_add_seconds(APPLY_DELAY_SECONDS, self.apply_saved)
 
     def run(self):
         os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
@@ -137,8 +76,7 @@ class Daemon:
         except GLib.Error:
             pass
 
-        if self.connect():
-            GLib.timeout_add_seconds(RECONNECT_SECONDS, self.connect)
+        GLib.timeout_add_seconds(APPLY_DELAY_SECONDS, self.apply_saved)
         try:
             self.loop.run()
         except KeyboardInterrupt:
